@@ -100,6 +100,48 @@ static inline bool susfs_ends_with(const char *str, const char *suffix)
 '''
 
 
+COMPAT_SUSFS_C = r'''
+
+/* ------------------------------------------------------------------ *
+ * SUSFS 1.5.5 (kernel-4.14) compatibility symbols for newer SukiSU     *
+ * Added by Patches/susfs_414_compat.py                                *
+ * ------------------------------------------------------------------ */
+static void susfs_extra_works_fn(struct work_struct *work) { }
+
+struct work_struct susfs_extra_works =
+	__WORK_INITIALIZER(susfs_extra_works, susfs_extra_works_fn);
+
+void susfs_parse_sus_path_app_strings(void) { }
+
+int susfs_add_sus_type(const char *secctx, u32 type_value)
+{
+	return 0;
+}
+
+int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u32 c_type,
+				      u32 orig_avd_allowed)
+{
+	return 0;
+}
+'''
+
+
+def patch_susfs_c():
+    p = os.path.join(ROOT, 'fs/susfs.c')
+    if not os.path.exists(p):
+        print('!! fs/susfs.c not found')
+        return False
+    text = open(p, encoding='utf-8', errors='ignore').read()
+    if 'SUSFS 1.5.5 compatibility symbols' in text:
+        print('fs/susfs.c: compat symbols already present')
+        return True
+    if '#include <linux/workqueue.h>' not in text:
+        text = '#include <linux/workqueue.h>\n' + text
+    open(p, 'w', encoding='utf-8').write(text.rstrip() + '\n' + COMPAT_SUSFS_C)
+    print('fs/susfs.c: compat symbols appended')
+    return True
+
+
 def patch_def_header():
     if not os.path.exists(DEF_H):
         print('!! %s not found' % DEF_H)
@@ -183,5 +225,6 @@ def verify():
 
 
 if __name__ == '__main__':
-    ok = patch_def_header() and patch_susfs_header() and patch_supercall() and verify()
+    ok = (patch_def_header() and patch_susfs_header() and patch_susfs_c()
+          and patch_supercall() and verify())
     sys.exit(0 if ok else 1)
