@@ -341,6 +341,9 @@ jobs:
             echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            # SUSFS 2.x only switches (default y in SukiSU Kconfig, must be off on 4.14 / SUSFS 1.5.5)
+            echo "# CONFIG_KSU_SUSFS_SUS_MAP is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
           fi
           if [[ "${{ env.LXC_ENABLE }}" == "true" ]]; then
            echo "CONFIG_VIRTUALIZATION=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
@@ -546,6 +549,21 @@ jobs:
               echo "please input vaild option!"
               false
             fi
+          fi
+
+      - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
+        if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          if [ -f "/tmp/Patches/susfs_414_compat.py" ]; then
+            cp /tmp/Patches/susfs_414_compat.py device_kernel/
+            cd device_kernel
+            python3 susfs_414_compat.py
+            echo "SUSFS 1.5.5 (4.14) compatibility layer applied."
+          else
+            echo "susfs_414_compat.py missing!"
+            false
           fi
 
       - name: Extra Kernel Options
