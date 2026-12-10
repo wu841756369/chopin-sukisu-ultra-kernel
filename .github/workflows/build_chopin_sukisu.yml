@@ -2,6 +2,17 @@ name: Chopin (Redmi Note 10 Pro 5G / MIUI14 A13) SukiSU Ultra + SUSFS
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      pure:
+        description: "Build pure kernel (no KernelSU, no SUSFS)"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+      susfs:
+        description: "Enable SUSFS integration"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
   push:
     branches: [ main ]
     paths-ignore:
@@ -12,7 +23,7 @@ env:
   PYTHON_VERSION: "3"
   PACK_METHOD: "Anykernel3"
   KERNELSU_METHOD: "manual"
-  PURE_KERNEL: "false"
+  PURE_KERNEL: ${{ inputs.pure || 'false' }}
   PATCHES_SOURCE: ""
   PATCHES_BRANCH: ""
   HOOK_METHOD: "sukisu" # 4.14 minimal hooks for SukiSU-Nova builtin branch
@@ -84,6 +95,20 @@ jobs:
                   echo "$CONFIG=$(grep -w "$CONFIG" "$CONFIG_ENV" | head -n 1 | cut -d "=" -f 2)" >> $GITHUB_ENV
               fi
           done
+
+          # Variant handling: pure / nosusfs / full
+          VARIANT=full
+          if [[ "${{ env.PURE_KERNEL }}" == "true" ]]; then
+            VARIANT=pure
+            echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
+          elif [[ "${{ inputs.susfs }}" == "false" ]]; then
+            VARIANT=nosusfs
+            echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
+            echo "SUSFS_FIXED=false" >> $GITHUB_ENV
+            echo "SUSFS_UPDATE=false" >> $GITHUB_ENV
+          fi
+          echo "VARIANT=$VARIANT" >> $GITHUB_ENV
+          echo "build variant: $VARIANT"
 
           # Move patch folder to tmp
           mv $GITHUB_WORKSPACE/Patches /tmp/
@@ -1084,12 +1109,13 @@ jobs:
         if: env.PACK_METHOD == 'Anykernel3'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: chopin-${{ github.run_number }}
-          name: chopin MIUI14-A13 SukiSU+SUSFS #${{ github.run_number }}
+          tag_name: chopin-${{ env.VARIANT }}-${{ github.run_number }}
+          name: chopin MIUI14-A13 ${{ env.VARIANT }} #${{ github.run_number }}
           body: |
             Device: Redmi Note 10 Pro 5G / POCO X3 GT (chopin, MT6891)
             ROM: MIUI 14 (Android 13)
             Kernel: Linux 4.14.186${{ env.KERNEL_LOCALVERSION }}
+            Variant: ${{ env.VARIANT }}
             Root: SukiSU-Nova (SukiSU Ultra) builtin branch + SUSFS inline hooks
             Package: AnyKernel3, flash in TWRP
             Build: ${{ github.sha }}
