@@ -26,7 +26,7 @@ env:
   BUILD_DEBUGGER: "true"
   BUILD_OTHER_CONFIG: "false"
   REKERNEL_ENABLE: "false"
-  LOCALVERSION: "-B站by吴风数码"
+  KERNEL_LOCALVERSION: "-B站by吴风数码"
 
 
 jobs:
@@ -316,7 +316,7 @@ jobs:
 
           # Kernel release string: 4.14.186-B站by吴风数码
           sed -i '/CONFIG_LOCALVERSION/d' ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-          echo "CONFIG_LOCALVERSION=\"${{ env.LOCALVERSION }}\"" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+          echo "CONFIG_LOCALVERSION=\"${{ env.KERNEL_LOCALVERSION }}\"" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
           echo "# CONFIG_LOCALVERSION_AUTO is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
 
           if [[ "${{ env.PURE_KERNEL }}" != "true" ]]; then
@@ -954,6 +954,8 @@ jobs:
             sed -i 's/do.devicecheck=1/do.devicecheck=0/g' Anykernel3/anykernel.sh
             sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=auto;!g' Anykernel3/anykernel.sh
             sed -i 's/IS_SLOT_DEVICE=0;/is_slot_device=auto;/g' Anykernel3/anykernel.sh
+            sed -i 's|^kernel.string=.*|kernel.string=chopin MIUI14-A13 SukiSU+SUSFS|g' Anykernel3/anykernel.sh
+            sed -i 's|^device.name1=.*|device.name1=chopin|g' Anykernel3/anykernel.sh
             echo "Now using official Anykernel3."
           else
             echo "Now using custom Anykernel3."
@@ -1087,7 +1089,7 @@ jobs:
           body: |
             Device: Redmi Note 10 Pro 5G / POCO X3 GT (chopin, MT6891)
             ROM: MIUI 14 (Android 13)
-            Kernel: Linux 4.14.186${{ env.LOCALVERSION }}
+            Kernel: Linux 4.14.186${{ env.KERNEL_LOCALVERSION }}
             Root: SukiSU-Nova (SukiSU Ultra) builtin branch + SUSFS inline hooks
             Package: AnyKernel3, flash in TWRP
             Build: ${{ github.sha }}
@@ -1102,7 +1104,7 @@ jobs:
           {
             echo "### chopin kernel build"
             echo ""
-            echo "- Kernel: 4.14.186${{ env.LOCALVERSION }}"
+            echo "- Kernel: 4.14.186${{ env.KERNEL_LOCALVERSION }}"
             echo "- SukiSU: ${{ env.KERNELSU_BRANCH }} (${{ env.KERNELSU_NAME }})"
             echo "- SUSFS: ${{ env.SUSFS_ENABLE }}"
             echo "- KPM: disabled (SukiSU compiles KPM out below Linux 5.10)"
