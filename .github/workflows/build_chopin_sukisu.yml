@@ -672,6 +672,17 @@ jobs:
           grep -n "ksu_handle_sys_reboot(magic1" kernel/reboot.c
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
+      - name: Keep LSM setuid hook for SukiSU manager fd
+        if: env.SUSFS2 == 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
+          python3 /tmp/Patches/ksu_lsm_setuid.py "$KSU_DIR/kernel"
+          grep -n "KSU_LSM_SETUID" "$KSU_DIR/kernel/hook/lsm_hooks_list.c"
+          grep -n "KSU_LSM_SETUID" "$KSU_DIR/kernel/hook/lsm_hooks_manual.c"
+          grep -n "KSU_LSM_SETUID_UMOUNT" "$KSU_DIR/kernel/hook/setuid_hook.c"
+
       - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
         if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
         shell: bash
