@@ -50,7 +50,8 @@ extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
 """,
         "anchor": "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
         "call": """\t#ifdef CONFIG_KSU
-\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
+\tif (!ksu_handle_sys_reboot(magic1, magic2, cmd, &arg))
+\t\treturn 0;
 \t#endif
 """,
         "call_anchor": "\tif (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))",
