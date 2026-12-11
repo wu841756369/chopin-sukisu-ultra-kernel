@@ -547,7 +547,7 @@ jobs:
           if grep -q "ksu_handle_execveat" "device_kernel/fs/exec.c"; then
             echo "Your kernel source code appears to have been manually patched, so this step is skipped."
           else
-            if [[ "${{ env.HOOK_METHOD }}" == "sukisu" ]]; then
+            if [[ "${{ env.HOOK_METHOD }}" == "sukisu" && "${{ env.SUSFS2 }}" != "true" ]]; then
               if [[ -f "/tmp/Patches/sukisu_hooks.py" ]]; then
                   cp /tmp/Patches/sukisu_hooks.py device_kernel/
                   cd device_kernel
@@ -644,6 +644,18 @@ jobs:
             echo "---- patch rejects ----"
             find . -name "*.rej" -print -exec cat {} \; || true
           fi
+
+      - name: Patch Kernel of SukiSU SUSFS hooks (kernel-filename ABI)
+        if: env.SUSFS2 == 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          cp /tmp/Patches/sukisu_hooks.py device_kernel/
+          cd device_kernel
+          python3 sukisu_hooks.py --susfs
+          grep -n "ksu_handle_faccessat(&__ksu_dfd" fs/namei.c
+          grep -n "ksu_handle_execveat(&fd" fs/exec.c
+          grep -n "ksu_handle_sys_reboot(magic1" kernel/reboot.c
 
       - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
         if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
