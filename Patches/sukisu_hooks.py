@@ -111,6 +111,19 @@ extern int ksu_handle_faccessat(int *dfd, struct filename **filename_ptr, int *m
         "call_anchor": "\tif (IS_ERR(name))\n\t\treturn PTR_ERR(name);",
         "marker": "ksu_handle_faccessat(&__ksu_dfd",
     },
+    "kernel/sys.c": {
+        "extern": """#ifdef CONFIG_KSU_SUSFS
+extern int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid);
+#endif
+""",
+        "anchor": "SYSCALL_DEFINE3(setresuid, uid_t, ruid, uid_t, euid, uid_t, suid)",
+        "call": """\t#ifdef CONFIG_KSU_SUSFS
+\tksu_handle_setresuid(ruid, euid, suid);
+\t#endif
+""",
+        "call_anchor": "\tif ((ruid != (uid_t) -1) && !uid_valid(kruid))",
+        "marker": "ksu_handle_setresuid(ruid",
+    },
 })
 HOOKS_SUSFS.update(REBOOT)
 
