@@ -541,9 +541,10 @@ jobs:
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
-          python3 /tmp/Patches/ksu_manager_crown.py ${KERNELSU_NAME}/kernel
-          grep -n "KSU_SETRESUID_TRACK" ${KERNELSU_NAME}/kernel/hook/setuid_hook.c
-          grep -n "KSU_CROWN_BY_NAME" ${KERNELSU_NAME}/kernel/manager/throne_tracker.c
+          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
+          python3 /tmp/Patches/ksu_manager_crown.py "$KSU_DIR/kernel"
+          grep -n "KSU_SETRESUID_TRACK" "$KSU_DIR/kernel/hook/setuid_hook.c"
+          grep -n "KSU_CROWN_BY_NAME" "$KSU_DIR/kernel/manager/throne_tracker.c"
 
       - name: Patch Kernel for no-kprobe
         # Must be skipped for PURE_KERNEL: these patches inject calls such as
