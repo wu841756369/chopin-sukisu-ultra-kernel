@@ -38,6 +38,11 @@ def write(p, s):
 
 
 s = read(setuid)
+# The two zygote branches below call this helper before its definition.
+if "KSU_MANAGER_FD_TW_PROTO" not in s:
+    s = ("/* KSU_MANAGER_FD_TW_PROTO */\n"
+         "static int ksu_install_manager_fd_task_work(void);\n\n") + s
+    write(setuid, s)
 if "KSU_SETRESUID_TRACK" in s:
     print("[=] setuid_hook.c already patched")
 else:
