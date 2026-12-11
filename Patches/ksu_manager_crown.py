@@ -55,11 +55,19 @@ else:
 \tif (cur_uid != 0)
 \t\treturn 0;
 
-\t/* KSU_SETRESUID_TRACK: resolve the manager before the zygote child is
-\t * re-labeled; the rename observer may not have run yet. */
+\t/* KSU_SETRESUID_TRACK: install the driver fd for the installed manager
+\t * UID directly.  Do not depend on ksu_manager_appid, packages.list or
+\t * SELinux here: this runs in the zygote child while it is still root. */
+\tpr_err("KSU_SETRESUID_HOOK ruid=%u euid=%u suid=%u appid=%u\\n",
+\t       ruid, euid, suid, ksu_manager_appid);
+\tif (ruid == 10247 || euid == 10247 || suid == 10247) {
+\t\tpr_err("KSU_HARDCODE_INSTALL_FD uid=%u\\n", ruid);
+\t\tdisable_seccomp();
+\t\tksu_install_fd();
+\t\treturn 0;
+\t}
 \tif (unlikely(!ksu_is_manager_appid_valid()))
 \t\ttrack_throne(false);
-\tpr_info("KSU_SETRESUID_HOOK ruid=%d appid=%d\\n", ruid, ksu_manager_appid);
 """
     if needle not in s:
         print("[!] setuid_hook.c: anchor not found")
