@@ -3,19 +3,28 @@
 """
 SukiSU-Nova (builtin branch) minimal manual hooks for Linux 4.14 (arm64).
 
-SukiSU-Nova only exports these entry points:
-  ksu_handle_execveat(), ksu_handle_faccessat(), ksu_handle_stat(),
-  ksu_handle_sys_reboot()
+Two modes:
 
-The legacy KernelSU v0.9.5 variables (ksu_execveat_hook, ksu_vfs_read_hook,
-...) do not exist, so the old normal/syscall patch scripts cannot be used.
-This script wires the 4.14 call sites directly and is idempotent.
+* default (CONFIG_KSU_SUSFS=n):
+  SukiSU exports the "user pointer" ABI (const char __user **), so the hooks
+  are placed at the syscall entry points (SYSCALL_DEFINE3(faccessat),
+  SYSCALL_DEFINE4(newfstatat)).
+
+* --susfs (CONFIG_KSU_SUSFS=y):
+  SukiSU compiles the "kernel struct filename" ABI (struct filename **) and
+  expects the calls to happen after getname().  The faccessat/stat hooks are
+  therefore placed once in filename_lookup(), which every user path lookup
+  goes through, and the syscall-entry hooks must NOT be inserted (passing a
+  user pointer there is a guaranteed data abort, seen as
+  ksu_handle_faccessat / SyS_access / kernel_init_freeable panic).
+
+Idempotent: existing markers are detected and skipped.
 """
 
 import os
 import sys
 
-HOOKS = {
+EXEC = {
     "fs/exec.c": {
         "extern": """#ifdef CONFIG_KSU
 extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
@@ -30,6 +39,27 @@ extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *ar
         "call_anchor": "\tif (IS_ERR(filename))\n\t\treturn PTR_ERR(filename);",
         "marker": "ksu_handle_execveat(&fd",
     },
+}
+
+REBOOT = {
+    "kernel/reboot.c": {
+        "extern": """#ifdef CONFIG_KSU
+extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
+\t\t\tvoid __user **arg);
+#endif
+""",
+        "anchor": "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
+        "call": """\t#ifdef CONFIG_KSU
+\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
+\t#endif
+""",
+        "call_anchor": "\tif (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))",
+        "marker": "ksu_handle_sys_reboot(magic1",
+    },
+}
+
+HOOKS_USER = dict(EXEC)
+HOOKS_USER.update({
     "fs/open.c": {
         "extern": """#ifdef CONFIG_KSU
 extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
@@ -57,21 +87,31 @@ extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *fla
         "call_anchor": "\terror = vfs_fstatat(dfd, filename, &stat, flag);",
         "marker": "ksu_handle_stat(&dfd",
     },
-    "kernel/reboot.c": {
+})
+HOOKS_USER.update(REBOOT)
+
+HOOKS_SUSFS = dict(EXEC)
+HOOKS_SUSFS.update({
+    "fs/namei.c": {
         "extern": """#ifdef CONFIG_KSU
-extern int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
-\t\t\tvoid __user **arg);
+extern int ksu_handle_faccessat(int *dfd, struct filename **filename_ptr, int *mode,
+\t\t\tint *flags);
 #endif
 """,
-        "anchor": "SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,",
+        "anchor": "static int filename_lookup(",
         "call": """\t#ifdef CONFIG_KSU
-\tksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
+\t{
+\t\tint __ksu_dfd = dfd;
+\t\tint __ksu_mode = 0;
+\t\tksu_handle_faccessat(&__ksu_dfd, &name, &__ksu_mode, NULL);
+\t}
 \t#endif
 """,
-        "call_anchor": "\tif (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))",
-        "marker": "ksu_handle_sys_reboot(magic1",
+        "call_anchor": "\tif (IS_ERR(name))\n\t\treturn PTR_ERR(name);",
+        "marker": "ksu_handle_faccessat(&__ksu_dfd",
     },
-}
+})
+HOOKS_SUSFS.update(REBOOT)
 
 
 def read(path):
@@ -110,8 +150,12 @@ def insert_call(text, hook):
 
 
 def main():
+    mode = "susfs" if "--susfs" in sys.argv[1:] else "user"
+    hooks = HOOKS_SUSFS if mode == "susfs" else HOOKS_USER
+    print("[*] hook mode: %s" % mode)
+
     failed = []
-    for path, hook in HOOKS.items():
+    for path, hook in hooks.items():
         if not os.path.exists(path):
             print("[!] %s: missing, skipped" % path)
             failed.append(path)
@@ -134,7 +178,7 @@ def main():
     if failed:
         print("[!] hook insertion failed for: %s" % ", ".join(failed))
         return 1
-    print("[+] SukiSU 4.14 hooks are in place")
+    print("[+] SukiSU 4.14 hooks are in place (%s mode)" % mode)
     return 0
 
 
