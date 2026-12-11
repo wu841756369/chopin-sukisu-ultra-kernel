@@ -13,6 +13,11 @@ on:
         type: choice
         options: ["true", "false"]
         default: "true"
+      susfs2:
+        description: "Enable SUSFS 2.x backport (4.14)"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
   push:
     branches: [ main ]
     paths-ignore:
@@ -96,10 +101,14 @@ jobs:
               fi
           done
 
-          # Variant handling: pure / nosusfs / full
+          # Variant handling: pure / nosusfs / full / susfs2
           VARIANT=full
           if [[ "${{ env.PURE_KERNEL }}" == "true" ]]; then
             VARIANT=pure
+            echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
+          elif [[ "${{ inputs.susfs2 }}" == "true" ]]; then
+            VARIANT=susfs2
+            echo "SUSFS2=true" >> $GITHUB_ENV
             echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
           elif [[ "${{ inputs.susfs }}" == "false" ]]; then
             VARIANT=nosusfs
@@ -370,6 +379,20 @@ jobs:
             echo "# CONFIG_KSU_SUSFS_SUS_MAP is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
           fi
+          if [[ "${{ env.SUSFS2 }}" == "true" ]]; then
+            echo "CONFIG_KSU_SUSFS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_INLINE_HOOK=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+          fi
           if [[ "${{ env.LXC_ENABLE }}" == "true" ]]; then
            echo "CONFIG_VIRTUALIZATION=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
            echo "CONFIG_KVM=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
@@ -574,6 +597,20 @@ jobs:
               echo "please input vaild option!"
               false
             fi
+          fi
+
+      - name: Patch Kernel of SUSFS 2.x (4.14 backport)
+        if: env.SUSFS2 == 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE/device_kernel
+          if grep -q "SUSFS_MAGIC" include/linux/susfs_def.h 2>/dev/null; then
+            echo "SUSFS already applied, skipping."
+          else
+            cp /tmp/Patches/Patch/susfs_patch_to_4.14.patch ./
+            patch -p1 -F3 --no-backup-if-mismatch < susfs_patch_to_4.14.patch || true
+            echo "---- patch rejects ----"
+            find . -name "*.rej" -print -exec cat {} \; || true
           fi
 
       - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
