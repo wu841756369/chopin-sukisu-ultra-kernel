@@ -683,6 +683,15 @@ jobs:
           grep -n "KSU_LSM_SETUID" "$KSU_DIR/kernel/hook/lsm_hooks_manual.c"
           grep -n "KSU_LSM_SETUID_UMOUNT" "$KSU_DIR/kernel/hook/setuid_hook.c"
 
+      - name: Register LSM setuid hook directly
+        if: env.SUSFS2 == 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
+          python3 /tmp/Patches/ksu_lsm_register.py "$KSU_DIR/kernel"
+          grep -n "KSU_LSM_DIRECT_REGISTER" "$KSU_DIR/kernel/hook/lsm_hooks_list.c"
+
       - name: Add file-based setuid probe
         if: env.SUSFS2 == 'true'
         shell: bash
