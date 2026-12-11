@@ -658,6 +658,7 @@ jobs:
           grep -n "ksu_handle_faccessat(&__ksu_dfd" fs/namei.c
           grep -n "ksu_handle_execveat(&fd" fs/exec.c
           grep -n "ksu_handle_sys_reboot(magic1" kernel/reboot.c
+          grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
       - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
         if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
