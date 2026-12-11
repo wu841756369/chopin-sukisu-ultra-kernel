@@ -608,7 +608,17 @@ jobs:
             echo "SUSFS already applied, skipping."
           else
             cp /tmp/Patches/Patch/susfs_patch_to_4.14.patch ./
+            # These three files in 4.14 differ structurally from the 5.x-era hunks
+            # (inotify_mark_user_mask / show_smap rollup / pkeys). Keep the stock
+            # versions so the build stays clean; SUSFS still works for the core
+            # features (sus_path / sus_mount / kstat / uname / cmdline / redirect).
+            for f in fs/notify/fdinfo.c fs/proc/task_mmu.c mm/memory.c; do
+              cp "$f" "/tmp/$(echo $f | tr '/' '_').orig"
+            done
             patch -p1 -F3 --no-backup-if-mismatch < susfs_patch_to_4.14.patch || true
+            for f in fs/notify/fdinfo.c fs/proc/task_mmu.c mm/memory.c; do
+              cp "/tmp/$(echo $f | tr '/' '_').orig" "$f"
+            done
             echo "---- patch rejects ----"
             find . -name "*.rej" -print -exec cat {} \; || true
           fi
