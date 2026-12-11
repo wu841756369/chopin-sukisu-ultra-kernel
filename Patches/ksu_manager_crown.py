@@ -73,7 +73,7 @@ static int ksu_install_manager_fd_task_work(void)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
 \tif (task_work_add(current, cb, TWA_RESUME)) {
 #else
-\tif (task_work_add(current, cb, false)) {
+\tif (task_work_add(current, cb, true)) {
 #endif
 \t\tkfree(cb);
 \t\tpr_warn("install manager fd add task_work failed\\n");
