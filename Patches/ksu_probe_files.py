@@ -64,9 +64,19 @@ new = """\tuid_t new_uid = ksu_get_uid_t(new->uid);
 \tif (unlikely(!!old_uid))
 \t\treturn;
 
-\tif (new_uid == 10247)
+\tif (new_uid == 10247) {
+\t\tint probe_fd;
 \t\tksu_probe_file("ksu_probe_lsm.txt",
 \t\t\t       "lsm new=%u old=%u\\n", new_uid, old_uid);
+\t\t/* Commit-creds already happened here: install the manager fd now,
+\t\t * without depending on ksu_manager_appid being crowned. */
+\t\tprobe_fd = ksu_install_fd();
+\t\tksu_probe_file("ksu_probe_fd.txt",
+\t\t\t       "fd=%d uid=%u\\n", probe_fd, new_uid);
+\t\tdisable_seccomp();
+\t\tset_thread_flag(TIF_KSU_MANAGED);
+\t\treturn;
+\t}
 """
 assert old in s, "lsm entry anchor missing"
 s = s.replace(old, new, 1)
