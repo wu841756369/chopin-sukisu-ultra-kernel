@@ -57,14 +57,15 @@ s = s.replace(anchor, probe, 1)
 old = '''\tif (ruid == 10247 || euid == 10247 || suid == 10247) {
 \t\tpr_err("KSU_HARDCODE_INSTALL_FD uid=%u\\n", ruid);
 \t\tdisable_seccomp();
-\t\tksu_install_fd();
+\t\tksu_set_manager_appid(10247);
+\t\tksu_install_manager_fd_task_work();
 \t\treturn 0;
 \t}'''
 new = '''\tif (ruid == 10247 || euid == 10247 || suid == 10247) {
 \t\tpr_err("KSU_HARDCODE_INSTALL_FD uid=%u\\n", ruid);
 \t\tdisable_seccomp();
 \t\tksu_probe_fd_calls++;
-\t\tksu_probe_last_fd_ret = ksu_install_fd();
+\t\tksu_probe_last_fd_ret = ksu_install_manager_fd_task_work();
 \t\treturn 0;
 \t}'''
 assert old in s, "hardcode block missing"
