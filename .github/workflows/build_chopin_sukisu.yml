@@ -18,6 +18,11 @@ on:
         type: choice
         options: ["false", "true"]
         default: "false"
+      susfs_profile:
+        description: "SUSFS 2.x feature profile"
+        type: choice
+        options: ["full", "core", "min"]
+        default: "full"
   push:
     branches: [ main ]
     paths-ignore:
@@ -107,7 +112,7 @@ jobs:
             VARIANT=pure
             echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
           elif [[ "${{ inputs.susfs2 }}" == "true" ]]; then
-            VARIANT=susfs2
+            VARIANT=susfs2-${{ inputs.susfs_profile }}
             echo "SUSFS2=true" >> $GITHUB_ENV
             echo "SUSFS_ENABLE=false" >> $GITHUB_ENV
           elif [[ "${{ inputs.susfs }}" == "false" ]]; then
@@ -382,16 +387,33 @@ jobs:
           if [[ "${{ env.SUSFS2 }}" == "true" ]]; then
             echo "CONFIG_KSU_SUSFS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_INLINE_HOOK=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            PROFILE="${{ inputs.susfs_profile }}"
+            if [[ "$PROFILE" == "full" || "$PROFILE" == "core" ]]; then
+              echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            else
+              echo "# CONFIG_KSU_SUSFS_SUS_PATH is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_SPOOF_UNAME is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_ENABLE_LOG is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            fi
+            if [[ "$PROFILE" == "full" ]]; then
+              echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            else
+              echo "# CONFIG_KSU_SUSFS_SUS_MOUNT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_SUS_KSTAT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_OPEN_REDIRECT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_SUS_MAP is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            fi
           fi
           if [[ "${{ env.LXC_ENABLE }}" == "true" ]]; then
            echo "CONFIG_VIRTUALIZATION=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
