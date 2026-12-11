@@ -546,8 +546,10 @@ jobs:
           cd $GITHUB_WORKSPACE
           if grep -q "ksu_handle_execveat" "device_kernel/fs/exec.c"; then
             echo "Your kernel source code appears to have been manually patched, so this step is skipped."
+          elif [[ "${{ env.SUSFS2 }}" == "true" ]]; then
+            echo "SUSFS2: hooks are applied after the SUSFS kernel patch."
           else
-            if [[ "${{ env.HOOK_METHOD }}" == "sukisu" && "${{ env.SUSFS2 }}" != "true" ]]; then
+            if [[ "${{ env.HOOK_METHOD }}" == "sukisu" ]]; then
               if [[ -f "/tmp/Patches/sukisu_hooks.py" ]]; then
                   cp /tmp/Patches/sukisu_hooks.py device_kernel/
                   cd device_kernel
