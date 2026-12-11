@@ -536,6 +536,15 @@ jobs:
             echo "Disabled SUSFS !"
           fi
 
+      - name: Crown SukiSU manager for SUSFS builds
+        if: env.SUSFS2 == 'true' && env.PURE_KERNEL != 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          python3 /tmp/Patches/ksu_manager_crown.py ${KERNELSU_NAME}/kernel
+          grep -n "KSU_SETRESUID_TRACK" ${KERNELSU_NAME}/kernel/hook/setuid_hook.c
+          grep -n "KSU_CROWN_BY_NAME" ${KERNELSU_NAME}/kernel/manager/throne_tracker.c
+
       - name: Patch Kernel for no-kprobe
         # Must be skipped for PURE_KERNEL: these patches inject calls such as
         # ksu_handle_devpts() into core files, but PURE_KERNEL does not clone
