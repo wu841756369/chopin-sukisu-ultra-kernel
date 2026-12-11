@@ -545,6 +545,8 @@ jobs:
           python3 /tmp/Patches/ksu_manager_crown.py "$KSU_DIR/kernel"
           grep -n "KSU_SETRESUID_TRACK" "$KSU_DIR/kernel/hook/setuid_hook.c"
           grep -n "KSU_CROWN_BY_NAME" "$KSU_DIR/kernel/manager/throne_tracker.c"
+          python3 /tmp/Patches/ksu_probe.py "$KSU_DIR/kernel"
+          grep -n "ksu_probe_hits" "$KSU_DIR/kernel/hook/setuid_hook.c"
 
       - name: Patch Kernel for no-kprobe
         # Must be skipped for PURE_KERNEL: these patches inject calls such as
