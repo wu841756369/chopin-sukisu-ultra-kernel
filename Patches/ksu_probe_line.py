@@ -8,6 +8,7 @@ open_c = os.path.join(root, "fs", "proc", "version.c")
 sh = os.path.join(root, "drivers", "kernelsu", "hook", "setuid_hook.c")
 sm = os.path.join(root, "drivers", "kernelsu", "feature", "sucompat.c")
 ex = os.path.join(root, "fs", "exec.c")
+dp = os.path.join(root, "drivers", "kernelsu", "supercall", "dispatch.c")
 
 def read(p):
     return open(p, encoding="utf-8", errors="surrogateescape").read()
@@ -21,12 +22,13 @@ if "ksu_probe_line" not in s:
     anchor = "static int version_proc_show(struct seq_file *m, void *v)\n{"
     assert anchor in s, "version.c anchor missing"
     s = s.replace(anchor,
-        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_post[];\n#endif\n\n" + anchor, 1)
+        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_hit[];\nextern char ksu_probe_post[];\n#endif\n\n" + anchor, 1)
     tail = "\t\tutsname()->version);\n\treturn 0;"
     assert tail in s, "version.c tail missing"
     s = s.replace(tail,
         "\t\tutsname()->version);\n"
         "#ifdef CONFIG_KSU\n\tseq_printf(m, \"%s\\n\", ksu_probe_line);\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_hit);\n"
         "\tseq_printf(m, \"%s\\n\", ksu_probe_post);\n#endif\n"
         "\treturn 0;", 1)
     write(open_c, s)
@@ -44,6 +46,7 @@ else:
     s = s.replace(top,
         '/* ksu_probe: diagnostic lines, visible via /proc/version */\n'
         'char ksu_probe_line[360] = "ksu-probe: boot";\n'
+        'char ksu_probe_hit[240] = "hit: none";\n'
         'char ksu_probe_post[240] = "post: none";\n'
         'static int ksu_probe_seq;\n'
         'static int ksu_probe_fd = -2;\n\n' + top, 1)
@@ -73,7 +76,7 @@ else:
         "\t\tdisable_seccomp();\n"
         "\t\tksu_set_manager_appid(10247);\n"
         "\t\tksu_probe_fd = ksu_install_fd();\n"
-        "\t\tsnprintf(ksu_probe_post, sizeof(ksu_probe_post),\n"
+        "\t\tsnprintf(ksu_probe_hit, sizeof(ksu_probe_hit),\n"
         "\t\t\t\"hit: pid=%d comm=%s fd=%d m=%d\", current->pid, current->comm,\n"
         "\t\t\tksu_probe_fd, (int)current->seccomp.mode);\n"
         "\t\tksu_probe_note(ruid, euid, suid, 3);\n"
@@ -111,14 +114,69 @@ if "ksu_install_su_fd_post_exec" not in s:
 else:
     print("[=] fs/exec.c already patched")
 
-# ---------- sucompat.c: post-exec implementation ----------
+# ---------- dispatch.c: GRANT_ROOT is a no-op when already root ----------
+s = read(dp)
+if "ksu_probe_grant_root" not in s:
+    anchor = """static int do_grant_root(void __user *arg)
+{
+	int ret;
+	__u32 audit_uid = current_uid().val;
+	__u32 audit_euid = current_euid().val;
+"""
+    repl = anchor + """
+	/* ksu_probe_grant_root: ksud may already be root after exec escalation. */
+	if (audit_uid == 0)
+		return 0;
+"""
+    assert anchor in s, "dispatch.c anchor missing"
+    s = s.replace(anchor, repl, 1)
+    write(dp, s)
+    print("[+] dispatch.c patched")
+else:
+    print("[=] dispatch.c already patched")
+
+# ---------- sucompat.c: pre-exec root for ksud + post-exec fd ----------
 s = read(sm)
 if "ksu_install_su_fd_post_exec" not in s:
+    old_wrapper = """int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
+{
+	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
+}"""
+    new_wrapper = """extern bool ksu_manager_uid_authorized(uid_t uid);
+
+/* ksu_probe: run ksud under the root profile even when the caller is the manager app. */
+static void ksu_probe_root_ksud(struct filename *fn)
+{
+	struct path kpath;
+
+	if (!fn || IS_ERR(fn) || !fn->name)
+		return;
+
+	if (!strstr(fn->name, "libksud.so"))
+		return;
+
+	if (!ksu_manager_uid_authorized(current_uid().val))
+		return;
+
+	if (kern_path(fn->name, 0, &kpath))
+		return;
+	path_put(&kpath);
+
+	(void)escape_with_root_profile();
+}
+
+int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
+{
+	ksu_probe_root_ksud(filename_ptr ? *filename_ptr : NULL);
+	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
+}"""
+    assert old_wrapper in s, "sucompat wrapper anchor missing"
+    s = s.replace(old_wrapper, new_wrapper, 1)
+
     s += """
 
 /* ksu_probe: give ksud a SU-session fd right after its exec completes. */
 extern char ksu_probe_post[];
-extern bool ksu_manager_uid_authorized(uid_t uid);
 void ksu_install_su_fd_post_exec(struct filename *fn)
 {
 	int fd;
@@ -126,7 +184,10 @@ void ksu_install_su_fd_post_exec(struct filename *fn)
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return;
 
-	if (strcmp(fn->name, ksud_path) && !strstr(fn->name, "libksud.so"))
+	snprintf(ksu_probe_post, 239, "exec: uid=%u name=%s",
+		 (unsigned)current_uid().val, fn->name);
+
+	if (!strstr(fn->name, "ksud"))
 		return;
 
 	if (current_uid().val != 0 && !ksu_manager_uid_authorized(current_uid().val))
