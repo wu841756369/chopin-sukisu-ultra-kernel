@@ -171,9 +171,36 @@ static void ksu_probe_root_ksud(struct filename *fn)
 	}
 }
 
+/* ksu_probe: manager's fallback /system/bin/sh must also run as root. */
+static void ksu_probe_root_manager_shell(struct filename *fn)
+{
+	struct path kpath;
+
+	if (!fn || IS_ERR(fn) || !fn->name)
+		return;
+
+	if (!ksu_manager_uid_authorized(current_uid().val))
+		return;
+
+	if (strcmp(fn->name, "/system/bin/sh") && strcmp(fn->name, "/system/bin/su"))
+		return;
+
+	if (kern_path(fn->name, 0, &kpath))
+		return;
+	path_put(&kpath);
+
+	{
+		int __r = escape_with_root_profile();
+		snprintf(ksu_probe_rk, 240,
+			 "sh: ret=%d uid=%u name=%s", __r,
+			 (unsigned)current_uid().val, fn->name);
+	}
+}
+
 int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
 {
 	ksu_probe_root_ksud(filename_ptr ? *filename_ptr : NULL);
+	ksu_probe_root_manager_shell(filename_ptr ? *filename_ptr : NULL);
 	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
 }"""
     assert old_wrapper in s, "sucompat wrapper anchor missing"
