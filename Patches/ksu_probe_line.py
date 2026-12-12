@@ -22,14 +22,15 @@ if "ksu_probe_line" not in s:
     anchor = "static int version_proc_show(struct seq_file *m, void *v)\n{"
     assert anchor in s, "version.c anchor missing"
     s = s.replace(anchor,
-        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_hit[];\nextern char ksu_probe_post[];\n#endif\n\n" + anchor, 1)
+        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_hit[];\nextern char ksu_probe_post[];\nextern char ksu_probe_rk[];\n#endif\n\n" + anchor, 1)
     tail = "\t\tutsname()->version);\n\treturn 0;"
     assert tail in s, "version.c tail missing"
     s = s.replace(tail,
         "\t\tutsname()->version);\n"
         "#ifdef CONFIG_KSU\n\tseq_printf(m, \"%s\\n\", ksu_probe_line);\n"
         "\tseq_printf(m, \"%s\\n\", ksu_probe_hit);\n"
-        "\tseq_printf(m, \"%s\\n\", ksu_probe_post);\n#endif\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_post);\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_rk);\n#endif\n"
         "\treturn 0;", 1)
     write(open_c, s)
     print("[+] version.c patched")
@@ -48,6 +49,7 @@ else:
         'char ksu_probe_line[360] = "ksu-probe: boot";\n'
         'char ksu_probe_hit[240] = "hit: none";\n'
         'char ksu_probe_post[240] = "post: none";\n'
+        'char ksu_probe_rk[240] = "rk: none";\n'
         'static int ksu_probe_seq;\n'
         'static int ksu_probe_fd = -2;\n\n' + top, 1)
 
@@ -144,6 +146,7 @@ if "ksu_install_su_fd_post_exec" not in s:
 }"""
     new_wrapper = """extern bool ksu_manager_uid_authorized(uid_t uid);
 extern char ksu_probe_hit[];
+extern char ksu_probe_rk[];
 
 /* ksu_probe: run ksud under the root profile even when the caller is the manager app. */
 static void ksu_probe_root_ksud(struct filename *fn)
@@ -156,17 +159,15 @@ static void ksu_probe_root_ksud(struct filename *fn)
 	if (!strstr(fn->name, "libksud.so"))
 		return;
 
-	if (!ksu_manager_uid_authorized(current_uid().val))
-		return;
-
 	if (kern_path(fn->name, 0, &kpath))
 		return;
 	path_put(&kpath);
 
 	{
 		int __r = escape_with_root_profile();
-		snprintf(ksu_probe_hit, 240,
-			 "rk: ret=%d uid=%u", __r, (unsigned)current_uid().val);
+		snprintf(ksu_probe_rk, 240,
+			 "rk: ret=%d uid=%u name=%s", __r,
+			 (unsigned)current_uid().val, fn->name);
 	}
 }
 
