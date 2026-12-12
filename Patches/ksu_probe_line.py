@@ -133,7 +133,7 @@ void ksu_install_su_fd_post_exec(struct filename *fn)
 		return;
 
 	fd = ksu_install_su_fd();
-	snprintf(ksu_probe_post, sizeof(ksu_probe_post) - 1,
+	snprintf(ksu_probe_post, 239,
 		 "post: pid=%d fd=%d name=%s", current->pid, fd, fn->name);
 }
 """
