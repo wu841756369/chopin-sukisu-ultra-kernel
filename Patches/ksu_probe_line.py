@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Diagnostic + persistent manager driver fd for SukiSU (4.14 SUSFS build)."""
+"""Diagnostic + post-exec SU fd install for SukiSU 4.14 SUSFS builds."""
 import os, sys
 
 root = sys.argv[1] if len(sys.argv) > 1 else "device_kernel"
 open_c = os.path.join(root, "fs", "proc", "version.c")
 sh = os.path.join(root, "drivers", "kernelsu", "hook", "setuid_hook.c")
-sc = os.path.join(root, "drivers", "kernelsu", "supercall", "supercall.c")
+sm = os.path.join(root, "drivers", "kernelsu", "feature", "sucompat.c")
+ex = os.path.join(root, "fs", "exec.c")
 
 def read(p):
     return open(p, encoding="utf-8", errors="surrogateescape").read()
@@ -20,38 +21,18 @@ if "ksu_probe_line" not in s:
     anchor = "static int version_proc_show(struct seq_file *m, void *v)\n{"
     assert anchor in s, "version.c anchor missing"
     s = s.replace(anchor,
-        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\n#endif\n\n" + anchor, 1)
+        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_post[];\n#endif\n\n" + anchor, 1)
     tail = "\t\tutsname()->version);\n\treturn 0;"
     assert tail in s, "version.c tail missing"
     s = s.replace(tail,
         "\t\tutsname()->version);\n"
-        "#ifdef CONFIG_KSU\n\tseq_printf(m, \"%s\\n\", ksu_probe_line);\n#endif\n"
+        "#ifdef CONFIG_KSU\n\tseq_printf(m, \"%s\\n\", ksu_probe_line);\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_post);\n#endif\n"
         "\treturn 0;", 1)
     write(open_c, s)
     print("[+] version.c patched")
 else:
     print("[=] version.c already patched")
-
-# ---------- supercall.c: persistent (non-CLOEXEC) fd installer ----------
-s = read(sc)
-if "ksu_install_fd_no_cloexec" not in s:
-    anchor = """int ksu_install_fd(void)
-{
-	return ksu_install_fd_with_permissions(O_CLOEXEC, 0);
-}
-"""
-    assert anchor in s, "supercall.c anchor missing"
-    s = s.replace(anchor, anchor + """
-/* Persistent driver fd: survives exec so ksud children inherit it. */
-int ksu_install_fd_no_cloexec(void)
-{
-	return ksu_install_fd_with_permissions(0, 0);
-}
-""", 1)
-    write(sc, s)
-    print("[+] supercall.c patched")
-else:
-    print("[=] supercall.c already patched")
 
 # ---------- setuid_hook.c ----------
 s = read(sh)
@@ -61,11 +42,11 @@ else:
     top = "static __always_inline void ksu_handle_setresuid_cred"
     assert top in s, "top anchor missing"
     s = s.replace(top,
-        '/* ksu_probe: diagnostic line, visible via /proc/version */\n'
+        '/* ksu_probe: diagnostic lines, visible via /proc/version */\n'
         'char ksu_probe_line[360] = "ksu-probe: boot";\n'
+        'char ksu_probe_post[240] = "post: none";\n'
         'static int ksu_probe_seq;\n'
-        'static int ksu_probe_fd = -2;\n'
-        'extern int ksu_install_fd_no_cloexec(void);\n\n' + top, 1)
+        'static int ksu_probe_fd = -2;\n\n' + top, 1)
 
     sid_anchor = "extern u32 susfs_zygote_next_sid;"
     assert sid_anchor in s, "susfs sid anchor missing"
@@ -88,17 +69,18 @@ else:
     assert entry in s, "setresuid anchor missing"
     kick = (
         entry +
-        "\n\n\ttif (0) {}\n"
-        "\tif (ruid == 10247 || euid == 10247 || suid == 10247) {\n"
+        "\n\n\tif (ruid == 10247 || euid == 10247 || suid == 10247) {\n"
         "\t\tdisable_seccomp();\n"
         "\t\tksu_set_manager_appid(10247);\n"
-        "\t\tksu_probe_fd = ksu_install_fd_no_cloexec();\n"
+        "\t\tksu_probe_fd = ksu_install_fd();\n"
+        "\t\tsnprintf(ksu_probe_post, sizeof(ksu_probe_post),\n"
+        "\t\t\t\"hit: pid=%d comm=%s fd=%d m=%d\", current->pid, current->comm,\n"
+        "\t\t\tksu_probe_fd, (int)current->seccomp.mode);\n"
         "\t\tksu_probe_note(ruid, euid, suid, 3);\n"
         "\t\treturn 0;\n"
         "\t}\n"
         "\tksu_probe_note(ruid, euid, suid, 0);"
     )
-    kick = kick.replace("\ttif (0) {}\n", "")
     s = s.replace(entry, kick, 1)
 
     for sig, mark in (
@@ -110,3 +92,52 @@ else:
 
     write(sh, s)
     print("[+] setuid_hook.c patched")
+
+# ---------- fs/exec.c: post-exec hook ----------
+s = read(ex)
+if "ksu_install_su_fd_post_exec" not in s:
+    anchor = "static int do_execveat_common(int fd, struct filename *filename,"
+    assert anchor in s, "exec.c anchor missing"
+    s = s.replace(anchor,
+        "#ifdef CONFIG_KSU\nextern void ksu_install_su_fd_post_exec(struct filename *fn);\n#endif\n\n"
+        + anchor, 1)
+    done = "\t/* execve succeeded */\n\tcurrent->fs->in_exec = 0;"
+    assert done in s, "exec.c success anchor missing"
+    s = s.replace(done,
+        "\t/* execve succeeded */\n\tcurrent->fs->in_exec = 0;\n"
+        "#ifdef CONFIG_KSU\n\tksu_install_su_fd_post_exec(filename);\n#endif", 1)
+    write(ex, s)
+    print("[+] fs/exec.c patched")
+else:
+    print("[=] fs/exec.c already patched")
+
+# ---------- sucompat.c: post-exec implementation ----------
+s = read(sm)
+if "ksu_install_su_fd_post_exec" not in s:
+    s += """
+
+/* ksu_probe: give ksud a SU-session fd right after its exec completes. */
+extern char ksu_probe_post[];
+extern bool ksu_manager_uid_authorized(uid_t uid);
+void ksu_install_su_fd_post_exec(struct filename *fn)
+{
+	int fd;
+
+	if (!fn || IS_ERR(fn) || !fn->name)
+		return;
+
+	if (strcmp(fn->name, ksud_path) && !strstr(fn->name, "libksud.so"))
+		return;
+
+	if (current_uid().val != 0 && !ksu_manager_uid_authorized(current_uid().val))
+		return;
+
+	fd = ksu_install_su_fd();
+	snprintf(ksu_probe_post, sizeof(ksu_probe_post) - 1,
+		 "post: pid=%d fd=%d name=%s", current->pid, fd, fn->name);
+}
+"""
+    write(sm, s)
+    print("[+] sucompat.c patched")
+else:
+    print("[=] sucompat.c already patched")
