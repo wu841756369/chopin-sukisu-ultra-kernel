@@ -22,7 +22,7 @@ if "ksu_probe_line" not in s:
     anchor = "static int version_proc_show(struct seq_file *m, void *v)\n{"
     assert anchor in s, "version.c anchor missing"
     s = s.replace(anchor,
-        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_hit[];\nextern char ksu_probe_post[];\nextern char ksu_probe_rk[];\n#endif\n\n" + anchor, 1)
+        "#ifdef CONFIG_KSU\nextern char ksu_probe_line[];\nextern char ksu_probe_hit[];\nextern char ksu_probe_post[];\nextern char ksu_probe_rk[];\nextern char ksu_probe_ex2[];\n#endif\n\n" + anchor, 1)
     tail = "\t\tutsname()->version);\n\treturn 0;"
     assert tail in s, "version.c tail missing"
     s = s.replace(tail,
@@ -30,7 +30,8 @@ if "ksu_probe_line" not in s:
         "#ifdef CONFIG_KSU\n\tseq_printf(m, \"%s\\n\", ksu_probe_line);\n"
         "\tseq_printf(m, \"%s\\n\", ksu_probe_hit);\n"
         "\tseq_printf(m, \"%s\\n\", ksu_probe_post);\n"
-        "\tseq_printf(m, \"%s\\n\", ksu_probe_rk);\n#endif\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_rk);\n"
+        "\tseq_printf(m, \"%s\\n\", ksu_probe_ex2);\n#endif\n"
         "\treturn 0;", 1)
     write(open_c, s)
     print("[+] version.c patched")
@@ -50,6 +51,7 @@ else:
         'char ksu_probe_hit[240] = "hit: none";\n'
         'char ksu_probe_post[240] = "post: none";\n'
         'char ksu_probe_rk[240] = "rk: none";\n'
+        'char ksu_probe_ex2[240] = "ex2: none";\n'
         'static int ksu_probe_seq;\n'
         'static int ksu_probe_fd = -2;\n\n' + top, 1)
 
@@ -159,8 +161,11 @@ static void ksu_probe_root_ksud(struct filename *fn)
 	if (!strstr(fn->name, "libksud.so"))
 		return;
 
-	if (kern_path(fn->name, 0, &kpath))
+	if (kern_path(fn->name, 0, &kpath)) {
+		snprintf(ksu_probe_rk, 240, "rk: nopath uid=%u name=%s",
+			 (unsigned)current_uid().val, fn->name);
 		return;
+	}
 	path_put(&kpath);
 
 	{
@@ -197,8 +202,29 @@ static void ksu_probe_root_manager_shell(struct filename *fn)
 	}
 }
 
+static void ksu_probe_manager_exec(struct filename *fn)
+{
+	struct path kp;
+	int k1 = -1, k2 = -1;
+
+	if (!fn || IS_ERR(fn) || !fn->name)
+		return;
+	if (!ksu_manager_uid_authorized(current_uid().val))
+		return;
+
+	if (!kern_path("/data/adb", 0, &kp)) {
+		k1 = 0; path_put(&kp);
+	}
+	if (!kern_path("/data/adb/ksu/bin/ksud", 0, &kp)) {
+		k2 = 0; path_put(&kp);
+	}
+	snprintf(ksu_probe_ex2, 240, "ex2: uid=%u name=%s adb=%d ksud=%d",
+		 (unsigned)current_uid().val, fn->name, k1, k2);
+}
+
 int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
 {
+	ksu_probe_manager_exec(filename_ptr ? *filename_ptr : NULL);
 	ksu_probe_root_ksud(filename_ptr ? *filename_ptr : NULL);
 	ksu_probe_root_manager_shell(filename_ptr ? *filename_ptr : NULL);
 	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
