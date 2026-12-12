@@ -149,6 +149,7 @@ if "ksu_install_su_fd_post_exec" not in s:
     new_wrapper = """extern bool ksu_manager_uid_authorized(uid_t uid);
 extern char ksu_probe_hit[];
 extern char ksu_probe_rk[];
+extern char ksu_probe_ex2[];
 
 /* ksu_probe: run ksud under the root profile even when the caller is the manager app. */
 static void ksu_probe_root_ksud(struct filename *fn)
