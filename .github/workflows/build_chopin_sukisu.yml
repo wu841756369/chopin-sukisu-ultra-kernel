@@ -692,6 +692,14 @@ jobs:
           python3 /tmp/Patches/ksu_lsm_register.py "$KSU_DIR/kernel"
           grep -n "KSU_LSM_DIRECT_REGISTER" "$KSU_DIR/kernel/hook/lsm_hooks_list.c"
 
+      - name: Install manager fd when the manager opens a file
+        if: env.SUSFS2 == 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          python3 /tmp/Patches/ksu_manager_open.py "$GITHUB_WORKSPACE/device_kernel"
+          grep -n "KSU_MANAGER_FD_ON_OPEN" "$GITHUB_WORKSPACE/device_kernel/fs/open.c"
+
       - name: Add file-based setuid probe
         if: env.SUSFS2 == 'true'
         shell: bash
