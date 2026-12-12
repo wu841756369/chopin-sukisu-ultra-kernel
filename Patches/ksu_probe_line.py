@@ -165,7 +165,7 @@ static void ksu_probe_root_ksud(struct filename *fn)
 
 	{
 		int __r = escape_with_root_profile();
-		snprintf(ksu_probe_hit, sizeof(ksu_probe_hit),
+		snprintf(ksu_probe_hit, 240,
 			 "rk: ret=%d uid=%u", __r, (unsigned)current_uid().val);
 	}
 }
