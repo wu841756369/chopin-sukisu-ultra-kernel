@@ -143,6 +143,7 @@ if "ksu_install_su_fd_post_exec" not in s:
 	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
 }"""
     new_wrapper = """extern bool ksu_manager_uid_authorized(uid_t uid);
+extern char ksu_probe_hit[];
 
 /* ksu_probe: run ksud under the root profile even when the caller is the manager app. */
 static void ksu_probe_root_ksud(struct filename *fn)
