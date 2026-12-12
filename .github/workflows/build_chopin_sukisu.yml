@@ -536,18 +536,6 @@ jobs:
             echo "Disabled SUSFS !"
           fi
 
-      - name: Crown SukiSU manager for SUSFS builds
-        if: env.SUSFS2 == 'true' && env.PURE_KERNEL != 'true'
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE
-          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
-          python3 /tmp/Patches/ksu_manager_crown.py "$KSU_DIR/kernel"
-          grep -n "KSU_SETRESUID_TRACK" "$KSU_DIR/kernel/hook/setuid_hook.c"
-          grep -n "KSU_CROWN_BY_NAME" "$KSU_DIR/kernel/manager/throne_tracker.c"
-          python3 /tmp/Patches/ksu_probe.py "$KSU_DIR/kernel"
-          grep -n "ksu_probe_hits" "$KSU_DIR/kernel/hook/setuid_hook.c"
-
       - name: Patch Kernel for no-kprobe
         # Must be skipped for PURE_KERNEL: these patches inject calls such as
         # ksu_handle_devpts() into core files, but PURE_KERNEL does not clone
@@ -672,42 +660,14 @@ jobs:
           grep -n "ksu_handle_sys_reboot(magic1" kernel/reboot.c
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
-      - name: Keep LSM setuid hook for SukiSU manager fd
+      - name: Add /proc/version diagnostic and manager fd bootstrap
         if: env.SUSFS2 == 'true'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
-          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
-          python3 /tmp/Patches/ksu_lsm_setuid.py "$KSU_DIR/kernel"
-          grep -n "KSU_LSM_SETUID" "$KSU_DIR/kernel/hook/lsm_hooks_list.c"
-          grep -n "KSU_LSM_SETUID" "$KSU_DIR/kernel/hook/lsm_hooks_manual.c"
-          grep -n "KSU_LSM_SETUID_UMOUNT" "$KSU_DIR/kernel/hook/setuid_hook.c"
-
-      - name: Register LSM setuid hook directly
-        if: env.SUSFS2 == 'true'
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE
-          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
-          python3 /tmp/Patches/ksu_lsm_register.py "$KSU_DIR/kernel"
-          grep -n "KSU_LSM_DIRECT_REGISTER" "$KSU_DIR/kernel/hook/lsm_hooks_list.c"
-
-      - name: Install manager fd when the manager opens a file
-        if: env.SUSFS2 == 'true'
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE
-          python3 /tmp/Patches/ksu_manager_open.py "$GITHUB_WORKSPACE/device_kernel"
-          grep -n "KSU_MANAGER_FD_ON_OPEN" "$GITHUB_WORKSPACE/device_kernel/fs/open.c"
-
-      - name: Add file-based setuid probe
-        if: env.SUSFS2 == 'true'
-        shell: bash
-        run: |
-          cd $GITHUB_WORKSPACE
-          KSU_DIR="$GITHUB_WORKSPACE/device_kernel/${KERNELSU_NAME}"
-          python3 /tmp/Patches/ksu_probe_files.py "$KSU_DIR/kernel"
-          grep -n "KSU_PROBE_FILE" "$KSU_DIR/kernel/hook/setuid_hook.c"
+          python3 /tmp/Patches/ksu_probe_line.py "$GITHUB_WORKSPACE/device_kernel"
+          grep -n "ksu_probe_line" "$GITHUB_WORKSPACE/device_kernel/fs/proc/version.c"
+          grep -n "ksu_probe_note" "$GITHUB_WORKSPACE/device_kernel/drivers/kernelsu/hook/setuid_hook.c"
 
       - name: SUSFS 1.5.5 compatibility for SukiSU (kernel 4.14)
         if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
