@@ -173,6 +173,24 @@ int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, voi
     assert old_wrapper in s, "sucompat wrapper anchor missing"
     s = s.replace(old_wrapper, new_wrapper, 1)
 
+    old_mem = """\tmemcpy_inline(filename->name, ksud_path, sizeof(ksud_path));
+\treturn 0;
+}"""
+    new_mem = """\t{
+\t\tstruct path __ksu_kp;
+\t\tif (kern_path(ksud_path, 0, &__ksu_kp)) {
+\t\t\tmemcpy_inline(filename->name, \"/system/bin/sh\",
+\t\t\t\t      sizeof(\"/system/bin/sh\"));
+\t\t} else {
+\t\t\tpath_put(&__ksu_kp);
+\t\t\tmemcpy_inline(filename->name, ksud_path, sizeof(ksud_path));
+\t\t}
+\t}
+\treturn 0;
+}"""
+    assert old_mem in s, "sucompat memcpy anchor missing"
+    s = s.replace(old_mem, new_mem, 1)
+
     s += """
 
 /* ksu_probe: give ksud a SU-session fd right after its exec completes. */
