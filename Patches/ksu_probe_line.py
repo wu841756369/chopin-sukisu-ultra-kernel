@@ -162,7 +162,11 @@ static void ksu_probe_root_ksud(struct filename *fn)
 		return;
 	path_put(&kpath);
 
-	(void)escape_with_root_profile();
+	{
+		int __r = escape_with_root_profile();
+		snprintf(ksu_probe_hit, sizeof(ksu_probe_hit),
+			 "rk: ret=%d uid=%u", __r, (unsigned)current_uid().val);
+	}
 }
 
 int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags)
@@ -202,11 +206,11 @@ void ksu_install_su_fd_post_exec(struct filename *fn)
 	if (!fn || IS_ERR(fn) || !fn->name)
 		return;
 
-	snprintf(ksu_probe_post, 239, "exec: uid=%u name=%s",
-		 (unsigned)current_uid().val, fn->name);
-
 	if (!strstr(fn->name, "ksud"))
 		return;
+
+	snprintf(ksu_probe_post, 239, "exec: uid=%u name=%s",
+		 (unsigned)current_uid().val, fn->name);
 
 	if (current_uid().val != 0 && !ksu_manager_uid_authorized(current_uid().val))
 		return;
