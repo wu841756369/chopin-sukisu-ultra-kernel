@@ -47,7 +47,7 @@ env:
   BUILD_DEBUGGER: "true"
   BUILD_OTHER_CONFIG: "false"
   REKERNEL_ENABLE: "false"
-  KERNEL_LOCALVERSION: "-BiliWuFeng"
+  KERNEL_LOCALVERSION: "-gaa24d707761c"
 
 
 jobs:
