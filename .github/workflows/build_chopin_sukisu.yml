@@ -536,6 +536,12 @@ jobs:
             echo "Disabled SUSFS !"
           fi
 
+      - name: Patch KernelSU stop_stage diagnostic
+        if: env.PURE_KERNEL != 'true'
+        shell: bash
+        run: |
+          python3 /tmp/Patches/Fix/patch_ksu_stop_stage.py $GITHUB_WORKSPACE/device_kernel
+
       - name: Patch Kernel for no-kprobe
         # Must be skipped for PURE_KERNEL: these patches inject calls such as
         # ksu_handle_devpts() into core files, but PURE_KERNEL does not clone
