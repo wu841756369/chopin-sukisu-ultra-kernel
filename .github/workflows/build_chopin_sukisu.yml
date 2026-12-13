@@ -47,7 +47,7 @@ env:
   BUILD_DEBUGGER: "true"
   BUILD_OTHER_CONFIG: "false"
   REKERNEL_ENABLE: "false"
-  KERNEL_LOCALVERSION: "-B站by吴风数码"
+  KERNEL_LOCALVERSION: "-BiliWuFeng"
 
 
 jobs:
@@ -377,7 +377,7 @@ jobs:
             echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             # SUSFS 2.x only switches (default y in SukiSU Kconfig, must be off on 4.14 / SUSFS 1.5.5)
@@ -402,14 +402,14 @@ jobs:
             if [[ "$PROFILE" == "full" ]]; then
               echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-              echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             else
               echo "# CONFIG_KSU_SUSFS_SUS_MOUNT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "# CONFIG_KSU_SUSFS_SUS_KSTAT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-              echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "# CONFIG_KSU_SUSFS_OPEN_REDIRECT is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "# CONFIG_KSU_SUSFS_SUS_MAP is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
@@ -667,7 +667,7 @@ jobs:
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
       - name: Install manager driver fd without SUSFS SID dependency
-        if: (env.SUSFS_ENABLE == 'true' || env.SUSFS2 == 'true') && env.PURE_KERNEL != 'true'
+        if: false
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
@@ -675,6 +675,16 @@ jobs:
           cd device_kernel
           python3 ksu_manager_fd.py "$GITHUB_WORKSPACE/device_kernel"
           grep -n "ksu_manager_fd_bootstrap" drivers/kernelsu/hook/setuid_hook.c
+
+      - name: Install ksud driver fd from execve task_work (bypass seccomp)
+        if: (env.SUSFS_ENABLE == 'true' || env.SUSFS2 == 'true') && env.PURE_KERNEL != 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          cp /tmp/Patches/ksu_exec_fd.py device_kernel/
+          cd device_kernel
+          python3 ksu_exec_fd.py "$GITHUB_WORKSPACE/device_kernel"
+          grep -n "KSU_EXEC_FD_TASK_WORK" drivers/kernelsu/feature/sucompat.c
 
       - name: Add /proc/version diagnostic and manager fd bootstrap
         if: env.SUSFS2 == 'true' && env.KSU_PROBE == 'true'
