@@ -537,7 +537,7 @@ jobs:
           fi
 
       - name: Patch KernelSU stop_stage diagnostic
-        if: env.PURE_KERNEL != 'true'
+        if: env.PURE_KERNEL != 'true' && env.STOP_STAGE_PATCH == 'true'
         shell: bash
         run: |
           python3 /tmp/Patches/Fix/patch_ksu_stop_stage.py $GITHUB_WORKSPACE/device_kernel
