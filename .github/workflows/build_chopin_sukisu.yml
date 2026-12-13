@@ -677,7 +677,7 @@ jobs:
           grep -n "ksu_manager_fd_bootstrap" drivers/kernelsu/hook/setuid_hook.c
 
       - name: Install ksud driver fd from execve task_work (bypass seccomp)
-        if: (env.SUSFS_ENABLE == 'true' || env.SUSFS2 == 'true') && env.PURE_KERNEL != 'true'
+        if: false
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
