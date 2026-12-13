@@ -81,5 +81,18 @@ call_new = """\t/* KSU_EXEC_FD_TASK_WORK: authorized processes execing ksud get 
 """
 s = s[:insert_at] + call_new + s[insert_at:]
 
+# Also cover the su -> ksud rewrite path: the process execs `su`, the hook
+# rewrites the filename to /data/adb/ksud. Schedule the same task_work here.
+su_anchor = '\tpr_info("ksu_handle_execveat_sucompat: su->ksud!\\n");'
+if su_anchor in s:
+    s = s.replace(
+        su_anchor,
+        "\tksu_schedule_exec_fd_tw();\n" + su_anchor,
+        1,
+    )
+    print("[+] sucompat.c: su->ksud task_work fd installed")
+else:
+    print("[!] su->ksud anchor not found, direct ksud path only")
+
 open(p, "w", encoding="utf-8", errors="surrogateescape", newline="\n").write(s)
 print("[+] sucompat.c: ksud exec task_work fd installed")
