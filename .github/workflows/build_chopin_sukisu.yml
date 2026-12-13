@@ -667,7 +667,7 @@ jobs:
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
       - name: Add /proc/version diagnostic and manager fd bootstrap
-        if: env.SUSFS2 == 'true'
+        if: env.SUSFS2 == 'true' && env.KSU_PROBE == 'true'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
