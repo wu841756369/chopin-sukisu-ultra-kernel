@@ -673,7 +673,7 @@ jobs:
           cd $GITHUB_WORKSPACE
           cp /tmp/Patches/ksu_manager_fd.py device_kernel/
           cd device_kernel
-          python3 ksu_manager_fd.py
+          python3 ksu_manager_fd.py "$GITHUB_WORKSPACE/device_kernel"
           grep -n "ksu_manager_fd_bootstrap" drivers/kernelsu/hook/setuid_hook.c
 
       - name: Add /proc/version diagnostic and manager fd bootstrap
