@@ -377,7 +377,7 @@ jobs:
             echo "CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-            echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+            echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
             # SUSFS 2.x only switches (default y in SukiSU Kconfig, must be off on 4.14 / SUSFS 1.5.5)
@@ -402,7 +402,7 @@ jobs:
             if [[ "$PROFILE" == "full" ]]; then
               echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
-              echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
+              echo "# CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS is not set" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
               echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> ./arch/$ARCH/configs/${{ env.DEFCONFIG_NAME }}
@@ -552,8 +552,8 @@ jobs:
           cd $GITHUB_WORKSPACE
           if grep -q "ksu_handle_execveat" "device_kernel/fs/exec.c"; then
             echo "Your kernel source code appears to have been manually patched, so this step is skipped."
-          elif [[ "${{ env.SUSFS2 }}" == "true" ]]; then
-            echo "SUSFS2: hooks are applied after the SUSFS kernel patch."
+          elif [[ "${{ env.SUSFS_ENABLE }}" == "true" ]]; then
+            echo "SUSFS: hooks are applied after the SUSFS kernel patch."
           else
             if [[ "${{ env.HOOK_METHOD }}" == "sukisu" ]]; then
               if [[ -f "/tmp/Patches/sukisu_hooks.py" ]]; then
@@ -654,7 +654,7 @@ jobs:
           fi
 
       - name: Patch Kernel of SukiSU SUSFS hooks (kernel-filename ABI)
-        if: env.SUSFS2 == 'true'
+        if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
@@ -665,6 +665,16 @@ jobs:
           grep -n "ksu_handle_execveat(&fd" fs/exec.c
           grep -n "ksu_handle_sys_reboot(magic1" kernel/reboot.c
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
+
+      - name: Install manager driver fd without SUSFS SID dependency
+        if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
+        shell: bash
+        run: |
+          cd $GITHUB_WORKSPACE
+          cp /tmp/Patches/ksu_manager_fd.py device_kernel/
+          cd device_kernel
+          python3 ksu_manager_fd.py
+          grep -n "ksu_manager_fd_bootstrap" drivers/kernelsu/hook/setuid_hook.c
 
       - name: Add /proc/version diagnostic and manager fd bootstrap
         if: env.SUSFS2 == 'true' && env.KSU_PROBE == 'true'
