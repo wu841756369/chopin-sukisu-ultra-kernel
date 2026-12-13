@@ -654,7 +654,7 @@ jobs:
           fi
 
       - name: Patch Kernel of SukiSU SUSFS hooks (kernel-filename ABI)
-        if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
+        if: (env.SUSFS_ENABLE == 'true' || env.SUSFS2 == 'true') && env.PURE_KERNEL != 'true'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
@@ -667,7 +667,7 @@ jobs:
           grep -n "ksu_handle_setresuid(ruid" kernel/sys.c
 
       - name: Install manager driver fd without SUSFS SID dependency
-        if: env.SUSFS_ENABLE == 'true' && env.PURE_KERNEL != 'true'
+        if: (env.SUSFS_ENABLE == 'true' || env.SUSFS2 == 'true') && env.PURE_KERNEL != 'true'
         shell: bash
         run: |
           cd $GITHUB_WORKSPACE
